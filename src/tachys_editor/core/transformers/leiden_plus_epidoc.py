@@ -1,4 +1,4 @@
-from lark import Transformer, v_args
+from lark import Transformer, v_args, Token
 from tachys_editor.shared.transformer_helper import inner_xml, lem_rdg, validate_epidoc_tei
 from tachys_editor.shared.classes import ParserError
 from .tei_builder import TEIBuilder
@@ -6,6 +6,15 @@ from lxml import etree
 
 
 ns = {'tei': 'http://www.tei-c.org/ns/1.0'}
+
+supra_map = {
+    'SUPRA_ALPHA_SMALL': 'α',
+    'SUPRA_ALPHA_CAPITAL': 'Α',
+    'SUPRA_IOTA_SMALL': 'ι',
+    'SUPRA_IOTA_CAPITAL': 'Ι',
+    'SUPRA_YPSILON_SMALL': 'υ',
+    'SUPRA_YPSILON_CAPITAL': 'Υ',
+}
 
 
 class LeidenPlusTransformer(Transformer):
@@ -220,23 +229,24 @@ class LeidenPlusTransformer(Transformer):
         return inner_xml('<hi rend="supraline-underline">', children[0], '</hi>')
 
     def supralinear_stroke(self, children):
-        char = children[0]
-        underdot = children[1]
-        if char.type == 'SUPRA_ALPHA_SMALL':
-            char = 'α'
-        elif char.type == 'SUPRA_ALPHA_CAPITAL':
-            char = 'Α'
-        elif char.type == 'SUPRA_IOTA_SMALL':
-            char = 'ι'
-        elif char.type == 'SUPRA_IOTA_CAPITAL':
-            char = 'Ι'
-        elif char.type == 'SUPRA_YPSILON_SMALL':
-            char = 'υ'
-        elif char.type == 'SUPRA_YPSILON_CAPITAL':
-            char = 'Υ'
-        if underdot:
-            char = f'<unclear>{char}</unclear>'
-        return f'<hi rend="supraline">{char}</hi>'
+        text: list[str] = []
+        for child in children:
+            if not child:
+                continue
+            if isinstance(child, Token):
+                child_type = child.type
+                if child_type in supra_map:
+                    text.append(supra_map[child.type])
+                else:
+                    if child_type == 'UNDERDOT':
+                        text[-1] = f'<unclear>{text[-1]}</unclear>'
+                    elif child_type == 'TEXT_CHAR':
+                        text.append(str(child))
+            elif isinstance(child, str):
+                text.append(child)
+        result = ''.join(text)
+        result = result.replace('</unclear><unclear>', '')
+        return f'<hi rend="supraline">{result}</hi>'
 
     @v_args(inline=True)
     def lines_lost(self, precision, quantity, unit, cert_match):

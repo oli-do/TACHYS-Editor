@@ -180,7 +180,7 @@ add_underline: "<_" items [CERT_LOW] "_>"
 tall: "~||" items "||~tall"
 superscripted: "|^" items "^|"
 subscripted: "\\|" items "|/"
-supralinear_stroke: (TEXT_CHAR [UNDERDOT] "\u0304" | supra_escape [UNDERDOT])+
+supralinear_stroke: (TEXT_CHAR "\u0304" | supra_escape [UNDERDOT] | unclear "\u0304")+
 supraline: "¯" items "¯"
 underline: "_" items "_"
 supraline_underline: "¯_" items "_¯"

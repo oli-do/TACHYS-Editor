@@ -15,10 +15,10 @@ from tachys_editor.ui.editor import TachysEditor
 from tachys_editor.ui.docks import BottomDock
 from tachys_editor.core.change_tracker import ChangeTracker
 from tachys_editor.core.parser import TachysParser
-from tachys_editor.core.transformers.leiden_plus_transformer import LeidenPlusTransformer
-from tachys_editor.core.transformers.xml_transformer import EpiDocTransformer
+from tachys_editor.core.transformers.leiden_plus_epidoc import LeidenPlusTransformer
+from tachys_editor.core.transformers.epidoc_leiden_plus import EpiDocTransformer
 from tachys_editor.core.transformers.tei_builder import TEIBuilder
-from tachys_editor.core.transformers.preview import EpiDoc2HTML
+from tachys_editor.core.transformers.epidoc_html import EpiDoc2HTML
 from tachys_editor.core.ai import AIManager
 from tachys_editor.core.update import Updater
 from tachys_editor.shared.settings import tracking_dir, settings_mgr, app_name, get_screen_metrics, __version__

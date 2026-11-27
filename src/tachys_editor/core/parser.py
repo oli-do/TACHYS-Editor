@@ -6,7 +6,7 @@ from PySide6.QtCore import QObject, Signal
 
 from tachys_editor.shared.grammar import build_text_rules
 from tachys_editor.shared.classes import ParserError
-from tachys_editor.core.transformers.leiden_plus_transformer import LeidenPlusTransformer
+from tachys_editor.core.transformers.leiden_plus_epidoc import LeidenPlusTransformer
 
 import unicodedata
 from lark import Lark, exceptions

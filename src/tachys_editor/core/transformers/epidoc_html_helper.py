@@ -220,6 +220,12 @@ def create_html_output(text: str, resp_map: dict[str, str]):
     <html style="margin: 0; padding: 0; height: 100%; width: 100%;">
     <head>
     <meta http-equiv="content-type" content="text/html; charset=UTF-8">
+    <title>TACHYS Editor - HTML Preview</title>
+    <style>
+    .lb {{
+        padding-right: 30px;
+    }}
+    </style>
     </head>
     <body style="margin: 0; padding: 2cm 0; min-height: 100%; width: 100%; display: flex; justify-content: center; align-items: flex-start; background: #f0f0f0;">
     <div style="font-family: 'IFAO-Grec Unicode'; font-size: 11px; width: 21cm; border: 0.5px solid gray; background: white; padding: 2.54cm; box-sizing: border-box; box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15);">

@@ -4,11 +4,11 @@ import difflib
 from pathlib import Path
 
 import re
-from tachys_editor.core.transformers.xml_transformer import EpiDocTransformer
+from tachys_editor.core.transformers.epidoc_leiden_plus import EpiDocTransformer
 from tachys_editor.shared.transformer_helper import EssentialAttributeMissingException
-from tachys_editor.core.transformers.preview_helper import (g_type_map, expan_map, ex_start_map, ex_match_map,
-                            draw_lost_lines_extent_unknown, draw_gaps, combine_div_name, draw_hyphens,
-                            create_html_output, map_resp_nodes, remove_diacritics_punctuation)
+from tachys_editor.core.transformers.epidoc_html_helper import (g_type_map, expan_map, ex_start_map, ex_match_map,
+                                                                draw_lost_lines_extent_unknown, draw_gaps, combine_div_name, draw_hyphens,
+                                                                create_html_output, map_resp_nodes, remove_diacritics_punctuation)
 from tachys_editor.shared.transformer_helper import validate_epidoc_tei
 from bs4 import BeautifulSoup
 from bs4.element import Tag, NavigableString
@@ -142,7 +142,6 @@ class EpiDoc2HTML(EpiDocTransformer):
 
     @staticmethod
     def append_char(text: str, char: str):
-        print('append_char', text)
         new_text = ''
         for c in text:
             c = unicodedata.normalize('NFD', c)
@@ -240,9 +239,19 @@ class EpiDoc2HTML(EpiDocTransformer):
             self.unsupported_attribute_value(node, 'type', div_type)
             return '', ''
 
+    def ab(self, node: Tag):
+        close_row = '</td></tr>'
+        if not node.children:
+            close_row = ''
+        return '<table>', f'{close_row}\n</table>'
+
     @staticmethod
-    def ab(node: Tag):
-        return '<table>', '</table>'
+    def close_previous_row(node: Tag):
+        previous_siblings = [str(s) for s in node.previous_siblings if str(s).replace('\n', '') != '']
+        if not previous_siblings:
+            return ''
+        else:
+            return '</td></tr>'
 
     def lb(self, node: Tag):
         parent = node.parent.name
@@ -278,12 +287,9 @@ class EpiDoc2HTML(EpiDocTransformer):
             new_line = '\n'
         if parent in ['del', 'rdg', 'corr', 'reg']:
             return '|', ''
-        close_tr = '</td></tr>'
-        previous_siblings = [str(s) for s in node.previous_siblings if str(s).replace('\n', '') != '']
-        if not previous_siblings:
-            close_tr = ''
+        close_tr = self.close_previous_row(node)
         if not 'rend' in attrs:
-            return f'{close_tr}{new_line}<tr><td class="lb" style="padding-right: 30px;">{lb_n}</td><td>', ''
+            return f'{close_tr}{new_line}<tr><td class="lb">{lb_n}</td><td>', ''
         else:
             rend = attrs['rend']
             if rend == 'indent':
@@ -405,7 +411,8 @@ class EpiDoc2HTML(EpiDocTransformer):
             rend = str(node.attrs['rend'])
         except KeyError:
             return self.essential_attribute_missing(node, 'rend')
-        new_line = '</tr><tr><td></td><td>'
+        close_row = self.close_previous_row(node)
+        new_line = f'{close_row}<tr><td class="lb" style="padding-right: 30px;"></td><td>'
         if rend == 'box':
             return '', ''
         elif rend == 'paragraphos':
