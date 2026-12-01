@@ -3,6 +3,7 @@ import bisect
 import re
 import unicodedata
 from bs4.element import Tag, ResultSet
+from tachys_editor.shared.settings import __version__
 
 g_type_map: dict = {
         'coronis' : '⸎',
@@ -213,7 +214,7 @@ def map_resp_nodes(main_div: Tag):
 def create_html_output(text: str, resp_map: dict[str, str]):
     resp_map = dict(sorted(resp_map.items(), key=lambda item: item[1]))
     title = '<h2 style="text-align:center;">PREVIEW</h2>'
-    commentary = '<p>This text has been created with TACHYS Editor.</p>\n'
+    commentary = f'<p>This HTML file has been created with TACHYS Editor v{__version__}.</p>\n'
     if resp_map:
         commentary += f'\n<p>{", ".join([f"{key} [{val}]" for key, val in resp_map.items()])}</p>'
     html_output = f"""<!DOCTYPE html>

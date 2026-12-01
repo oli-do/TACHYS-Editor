@@ -72,6 +72,15 @@ class PreferencesDialog(QDialog):
             'instead of cancelling the conversion with an error or skipping the affected node.')
         layout.addRow("XML Import:", xml_import_layout)
 
+        self.html_check = QCheckBox("Enable temporary HTML Preview files")
+        self.html_check.setChecked(settings_mgr.general.temporary_html_preview)
+        self.register(self.html_check, settings_mgr.general, 'temporary_html_preview')
+        temporary_html_layout = self._add_help_icon(
+            self.html_check,
+            '<b>Enable temporary HTML Preview files</b> toggles whether HTML files are only temporarily or '
+            'permanently kept on your file system.'
+        )
+        layout.addRow("HTML Preview:", temporary_html_layout)
         return tab
 
     @staticmethod

@@ -2,6 +2,7 @@ import docx.text.paragraph
 from docx import Document
 from docx.shared import Pt, Cm, Length
 from tachys_editor.shared.settings import __version__
+from tachys_editor.shared.warnings import warn_os_error, warn_permission_error
 from bs4 import BeautifulSoup
 from bs4.element import Tag
 from pathlib import Path
@@ -79,5 +80,6 @@ class HTML2Docx:
             self.doc.save(output_path)
             QMessageBox.information(self.parent, 'Success', f'Successfully wrote {output_path}.')
         except PermissionError:
-            QMessageBox.warning(self.parent, 'Permission Error', 'Permission Denied. Make sure the .docx file '
-                                                                 'you are writing is not opened.')
+            warn_permission_error(self.parent)
+        except OSError as e:
+            warn_os_error(e, self.parent)

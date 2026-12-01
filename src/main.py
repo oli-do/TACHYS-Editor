@@ -4,7 +4,7 @@ import traceback
 import datetime
 from PySide6.QtCore import Qt
 from multiprocessing import freeze_support
-from PySide6.QtWidgets import QApplication, QStyleFactory
+from PySide6.QtWidgets import QApplication, QStyleFactory, QMessageBox
 
 app = QApplication(sys.argv)
 
@@ -21,8 +21,9 @@ def catch_exceptions(exception_type, value, tb):
     if crash_log_file:
         with open(crash_log_file, 'a') as f:
             f.write(f'\n[{datetime.datetime.now()}]: {error_msg}')
-    print(error_msg)
-    sys.exit(1)
+    QMessageBox.critical(None,
+                         'Unexpected Error',
+                         f'An unhandled exception occurred and has been logged to "{crash_log_file}".')
 
 sys.excepthook = catch_exceptions
 
@@ -51,4 +52,5 @@ if __name__ == "__main__":
     splash.finish(window)
     updater = Updater()
     updater.check_for_update()
+    window.editor.continue_debugging()
     sys.exit(app.exec())

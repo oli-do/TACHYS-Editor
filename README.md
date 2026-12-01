@@ -19,7 +19,7 @@
 ---
 
 ## Main Features
-- **Microsoft Word .docx support** *(Alpha)*: Convert your Leiden+ code to an easily editable papyrological edition.
+- **Microsoft Word .docx support** *(Beta)*: Convert your Leiden+ code to an easily editable papyrological edition.
 - **Live Debugging**: Real-time error highlighting for Leiden+ and EpiDoc XML.
 - **Extended & Improved Grammar**: Provides extended syntax features and fixes common Leiden+ encoding issues.
 - **EpiDoc-XML Injection**: Embed raw EpiDoc-XML tags directly inside Leiden+ syntax.

@@ -2,7 +2,8 @@ import html
 import unicodedata
 import difflib
 from pathlib import Path
-
+from bs4 import BeautifulSoup
+from bs4.element import Tag, NavigableString
 import re
 from tachys_editor.core.transformers.epidoc_leiden_plus import EpiDocTransformer
 from tachys_editor.shared.transformer_helper import EssentialAttributeMissingException
@@ -10,8 +11,7 @@ from tachys_editor.core.transformers.epidoc_html_helper import (g_type_map, expa
                                                                 draw_lost_lines_extent_unknown, draw_gaps, combine_div_name, draw_hyphens,
                                                                 create_html_output, map_resp_nodes, remove_diacritics_punctuation)
 from tachys_editor.shared.transformer_helper import validate_epidoc_tei
-from bs4 import BeautifulSoup
-from bs4.element import Tag, NavigableString
+
 
 class EpiDoc2HTML(EpiDocTransformer):
 

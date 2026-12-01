@@ -154,10 +154,10 @@ class TachysParser(QObject):
                 char = error.char
                 if char in validate:
                     needs_validation.append(error.line)
+                if self.unicode_normalization == 'NFD':
+                    error.column = self.get_nfc_position(lines[error.line], error.column) + 1
             elif error.id == 2:
                 needs_validation.append(error.line)
-            if self.unicode_normalization == 'NFD':
-                error.column = self.get_nfc_position(lines[error.line], error.column - 2) + 1
         if not needs_validation:
             return errors, transformed
         pairs = []

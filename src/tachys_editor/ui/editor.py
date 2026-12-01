@@ -106,7 +106,8 @@ class TachysEditor(QPlainTextEdit):
         self.setFont(font)
         self.line_text = ''
         self.line_break = False
-        self.do_debugging = True
+        self.do_debugging = False
+        self.language = ''
         self.last_debugging_request_when = 0
         self._enter_pressed = False
         self.setWordWrapMode(QTextOption.WrapMode.NoWrap)
@@ -200,6 +201,7 @@ class TachysEditor(QPlainTextEdit):
         self.highlight_current_line()
 
     def set_language(self, lang: Literal['grc', 'la', 'cop', 'any']):
+        self.language = lang
         parser.set_language(lang)
         self.highlighter.update_error_highlighting([])
         self.highlighter.text = get_lang_chars(lang)
@@ -207,6 +209,8 @@ class TachysEditor(QPlainTextEdit):
         self.lines_changed = [i for i in range(self.blockCount())]
 
     def on_contents_change(self, position, chars_removed, chars_added):
+        if not self.do_debugging:
+            return
         start_block = self.document().findBlock(position)
         start_line = start_block.blockNumber()
         print(f'on_contents_change: start_line {start_line}')
@@ -229,16 +233,20 @@ class TachysEditor(QPlainTextEdit):
                 self.lines_changed.append(i)
         else:
             self.lines_changed.append(start_line)
-        if start_line == 0:
+        if start_line == 0 or end_line == 0:
             text = start_block.text().strip()
             if text == '<S=.grc':
-                self.set_language('grc')
+                if not self.language == 'grc':
+                    self.set_language('grc')
             elif text == '<S=.la':
-                self.set_language('la')
+                if not self.language == 'la':
+                    self.set_language('la')
             elif text == '<S=.cop':
-                self.set_language('cop')
+                if not self.language == 'cop':
+                    self.set_language('cop')
             else:
-                self.set_language('any')
+                if not self.language == 'any':
+                    self.set_language('any')
         if self.do_debugging:
             self.request_debugging()
 
