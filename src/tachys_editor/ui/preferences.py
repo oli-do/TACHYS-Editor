@@ -176,8 +176,9 @@ class PreferencesDialog(QDialog):
         self.register(self.num_debug_threads_slider, settings_mgr.editor, 'num_debug_threads')
         debug_threads_layout = self._add_help_icon([self.num_debug_threads_label, self.num_debug_threads_slider],
                                                    '<b>Debug Threads</b> controls the number of threads '
-                                                   'that are used for debugging. Decreasing this can reduce '
-                                                   'performance issues on weaker systems.')
+                                                   'that are used for debugging. Decreasing this will reduce '
+                                                   'performance issues and RAM usage on weaker systems but may '
+                                                   'significantly slow down TACHYS. Recommended minimum: 3')
         scroll_shortcuts = QScrollArea()
         scroll_shortcuts.setWidgetResizable(True)
         container_widget = QWidget()

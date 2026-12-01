@@ -102,7 +102,7 @@ class TachysEditorWindow(QMainWindow):
         self.add_menu_action(file_menu, 'Open', lambda: self.open_file(), QKeySequence.StandardKey.Open)
         self.add_menu_action(file_menu, 'Save', lambda: self.save_file(False, self.create_leiden_file()), QKeySequence.StandardKey.Save)
         self.add_menu_action(file_menu, 'Save As', lambda: self.save_file(True, self.create_leiden_file()), QKeySequence.StandardKey.SaveAs)
-        self.add_menu_action(file_menu, 'Export to XML', self.export_to_xml, 'Ctrl+E')
+        self.add_menu_action(file_menu, 'Export to XML', lambda: self.export_to_xml(True), 'Ctrl+E')
         self.add_menu_action(file_menu, 'Export to TXT', self.export_to_txt, 'Ctrl+Shift+E')
         # Edit Menu
         edit_menu = self.menubar.addMenu('Edit')
@@ -411,7 +411,7 @@ class TachysEditorWindow(QMainWindow):
                                                 Qt.WindowType.CustomizeWindowHint)
             self.progress_dialog.setWindowModality(Qt.WindowModality.ApplicationModal)
             self.progress_dialog.setAutoClose(True)
-            self.progress_dialog.exec_()
+            self.progress_dialog.exec()
         if self.editor.debug_worker.errors:
             QMessageBox.critical(self, 'Unhandled Leiden+ Errors', 'There are unhandled Leiden+ errors. '
                                                                    'Export aborted.')
@@ -426,9 +426,7 @@ class TachysEditorWindow(QMainWindow):
         if is_valid_tei:
             if save_file:
                 self.save_file(True, xml, '*.xml')
-                return xml
-            else:
-                return xml
+            return xml
         else:
             msg = QMessageBox()
             msg.setWindowTitle('Export Failed')
