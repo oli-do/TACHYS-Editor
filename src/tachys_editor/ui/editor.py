@@ -206,13 +206,31 @@ class TachysEditor(QPlainTextEdit):
         self.debug_worker.set_language(lang)
         self.lines_changed = [i for i in range(self.blockCount())]
 
-    def on_contents_change(self, position, _, __):
-        block = self.document().findBlock(position)
-        line = block.blockNumber()
-        print(f'on_contents_change: line {line}')
-        self.lines_changed.append(line)
-        if line == 0:
-            text = block.text().strip()
+    def on_contents_change(self, position, chars_removed, chars_added):
+        start_block = self.document().findBlock(position)
+        start_line = start_block.blockNumber()
+        print(f'on_contents_change: start_line {start_line}')
+        end_position = position + chars_removed
+        end_block = self.document().findBlock(end_position)
+        end_line_removed = end_block.blockNumber()
+        end_position = position + chars_added
+        end_block = self.document().findBlock(end_position)
+        end_line_added = end_block.blockNumber()
+        if end_line_added > end_line_removed:
+            end_line = end_line_added
+        else:
+            end_line = end_line_removed
+        if end_line < 0:
+            end_line = 0
+        print(f'on_contents_change: end_line {end_line}')
+        self.lines_changed.append(start_line)
+        if end_line > start_line:
+            for i in range(start_line, end_line + 1):
+                self.lines_changed.append(i)
+        else:
+            self.lines_changed.append(start_line)
+        if start_line == 0:
+            text = start_block.text().strip()
             if text == '<S=.grc':
                 self.set_language('grc')
             elif text == '<S=.la':
