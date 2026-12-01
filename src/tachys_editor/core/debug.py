@@ -6,6 +6,7 @@ import threading
 import re
 
 from tachys_editor.shared.objects import parser
+from tachys_editor.shared.settings import settings_mgr
 from tachys_editor.shared.classes import ParserError
 
 
@@ -37,7 +38,7 @@ class DebugWorker(QObject):
         self.previous_text = ''
         self.is_running = False
         self.enabled = True
-        self.debug_executor = ProcessPoolExecutor(max_workers=os.cpu_count() - 1)
+        self.debug_executor = ProcessPoolExecutor(max_workers=settings_mgr.editor.num_debug_threads)
         self.errors: list[ParserError] = []
         self.lines_changed_indices: list[int] = []
         self.debug_start_time = 0
@@ -49,7 +50,7 @@ class DebugWorker(QObject):
             self.lang = lang
             self.debug_executor.shutdown(wait=False, cancel_futures=True)
             self.debug_executor = ProcessPoolExecutor(
-                max_workers=os.cpu_count() - 1,
+                max_workers=settings_mgr.editor.num_debug_threads,
                 initializer=_init_worker,
                 initargs=(lang,)
             )

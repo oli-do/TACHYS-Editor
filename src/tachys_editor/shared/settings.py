@@ -93,6 +93,7 @@ class EditorSettings:
     zoom_level_: float = field(default=1.0)
     last_file_: str = field(default='')
     debug_delay: int = field(default=150)
+    num_debug_threads: int = field(default=os.cpu_count() - 1)
     scroll_val_: int = field(default=0)
     text_cursor_pos_: int = field(default=0)
     shortcuts: EditorShortcuts = field(default_factory=EditorShortcuts)
