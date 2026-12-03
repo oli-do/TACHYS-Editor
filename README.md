@@ -3,7 +3,7 @@
 > A Qt-based desktop editor for encoding papyrological texts in **Leiden+** according to the **EpiDoc TEI-XML** standard.
 
 [![Stage](https://img.shields.io/badge/stage-beta-orange)](#about)
-[![Python Version](https://img.shields.io/badge/python-%E2%89%A5%203.13-blue)](https://www.python.org/)
+[![Python Version](https://img.shields.io/badge/python-%E2%89%A5%203.12-blue)](https://www.python.org/)
 [![License: PolyForm Noncommercial](https://img.shields.io/badge/License-PolyForm%20Noncommercial-blue.svg)](LICENSE)
 
 ---
@@ -45,9 +45,9 @@
 
 Leiden++ introduces custom syntax extensions to solve limitations in standard Leiden+. 
 
-| Feature               | Description                                       | Leiden++                   | EpiDoc XML Output                   |
-|:----------------------|:--------------------------------------------------|:---------------------------|:------------------------------------|
-| **Underline**         | Indicates text that is underlined in the original | `_αβγ_`                    | `<hi rend="underline">αβγ</hi>`     |
+| Feature               | Description                                       | Leiden++                      | EpiDoc XML Output                   |
+|:----------------------|:--------------------------------------------------|:------------------------------|:------------------------------------|
+| **Underline**         | Indicates text that is underlined in the original | `_αβγ_`                       | `<hi rend="underline">αβγ</hi>`     |
 | **EpiDoc Injections** | Allows to add inline XML tags directly to Leiden+ | `1. αβ§<unclear>γ</unclear>§` | `<lb n="1"/>αβ<unclear>γ</unclear>` |
 
 > [!WARNING]  
@@ -68,7 +68,7 @@ Leiden++ introduces custom syntax extensions to solve limitations in standard Le
 Download the latest executable for Windows, Linux, or macOS from the [Releases](https://github.com/oli-do/TACHYS-Editor/releases) page.
 
 #### Option B: Running from Source
-* **Requirements:** Python $\ge 3.13$ (Python 3.13 recommended)
+* **Requirements:** Python $\ge 3.12$ (Python 3.13 recommended)
 
 ```bash
 # Clone the repository
