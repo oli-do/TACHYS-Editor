@@ -9,7 +9,7 @@ from typing import Callable
 
 from PySide6.QtGui import QTextCursor, QAction, QTextCharFormat, QKeySequence
 from PySide6.QtWidgets import QMainWindow, QMenu, QMessageBox, QFileDialog, QProgressDialog
-from PySide6.QtCore import Qt, QTimer, SignalInstance, Slot
+from PySide6.QtCore import Qt, QTimer, SignalInstance, Slot, QEvent
 
 from tachys_editor.ui.editor import TachysEditor
 from tachys_editor.ui.docks import BottomDock
@@ -646,3 +646,11 @@ class TachysEditorWindow(QMainWindow):
         self.disconnect_signal(self.editor.debug_worker.signal_progress)
         self.editor.debug_worker.debug_executor.shutdown(wait=False, cancel_futures=True)
         event.accept()
+
+    def changeEvent(self, event):
+        if event.type() == QEvent.Type.ActivationChange:
+            if self.isActiveWindow():
+                self.editor.debug_worker.enable()
+            else:
+                if not self.editor.debug_worker.is_running:
+                    self.editor.debug_worker.disable()

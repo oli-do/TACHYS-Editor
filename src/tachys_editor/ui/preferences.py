@@ -3,8 +3,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QDialog, QTabWidget, QWidget, QHBoxLayout,
     QVBoxLayout, QFormLayout, QCheckBox, QComboBox, QScrollArea,
-    QSpinBox, QDialogButtonBox, QLabel, QKeySequenceEdit, QMessageBox, QStyleFactory, QToolButton, QToolTip, QSlider,
-    QDoubleSpinBox
+    QSpinBox, QDialogButtonBox, QLabel, QKeySequenceEdit, QMessageBox, QStyleFactory, QToolButton, QToolTip, QSlider
 )
 from PySide6.QtGui import QCursor, QFontDatabase, QKeySequence
 from PySide6.QtCore import Slot

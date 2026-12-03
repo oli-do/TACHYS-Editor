@@ -399,7 +399,6 @@ class LeidenPlusTransformer(Transformer):
         items = children[0]
         column = meta.column - 1
         for child in items:
-            print('ex_child', child)
             if child.startswith('<expan>'):
                 self.__add_semantic_error(column, 'Expansions must not be nested inside each other')
         if not cert_low:

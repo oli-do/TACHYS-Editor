@@ -117,6 +117,7 @@ class TachysEditor(QPlainTextEdit):
         self.selected_text = ''
         self.left_widget = LeftWidget(self)
         self.blockCountChanged.connect(self.update_left_widget_width)
+        self.last_block_count = self.blockCount()
         self.updateRequest.connect(self.update_left_widget_area)
         self.update_left_widget_width(0)
         self.highlighter = TachysHighlighter(self.document())
@@ -305,16 +306,18 @@ class TachysEditor(QPlainTextEdit):
         return space
 
     def update_left_widget_width(self, _):
-        self.setViewportMargins(self.left_widget_width(), 0, 0, 0)
+        self.last_block_count = self.blockCount()
+        new_width = self.left_widget_width()
+        if self.viewportMargins().left() != new_width:
+            self.setViewportMargins(self.left_widget_width(), 0, 0, 0)
 
-    def update_left_widget_area(self, rect, dy):
+    def update_left_widget_area(self, rect: QRect, dy):
+        current_block_count = self.blockCount()
         if dy:
             self.left_widget.scroll(0, dy)
         else:
-            self.left_widget.update(0, rect.y(), self.left_widget.width(), rect.height())
-
-        if rect.contains(self.viewport().rect()):
-            self.update_left_widget_width(0)
+            if current_block_count != self.last_block_count:
+                self.left_widget.update(0, rect.y(), self.left_widget.width(), rect.height())
 
     def left_widget_paint_event(self, event):
         painter = QPainter(self.left_widget)
@@ -372,9 +375,9 @@ class TachysEditor(QPlainTextEdit):
     def resizeEvent(self, event):
         super().resizeEvent(event)
         cr = self.contentsRect()
-        self.left_widget.setGeometry(
-            QRect(cr.left(), cr.top(), self.left_widget_width(), cr.height())
-        )
+        new_geometry = QRect(cr.left(), cr.top(), self.left_widget_width(), cr.height())
+        if self.left_widget.geometry() != new_geometry:
+            self.left_widget.setGeometry(new_geometry)
 
     def wheelEvent(self, event):
         if event.modifiers() == Qt.KeyboardModifier.ControlModifier:

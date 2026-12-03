@@ -1,7 +1,6 @@
 from PySide6.QtCore import QObject, Signal
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from time import time
-import os
 import threading
 import re
 
@@ -150,6 +149,11 @@ class DebugWorker(QObject):
         self.debug_executor.shutdown(wait=False, cancel_futures=True)
         self.enabled = False
         self.is_running = False
+        self.debug_executor = ProcessPoolExecutor(
+            max_workers=settings_mgr.editor.num_debug_threads,
+            initializer=_init_worker,
+            initargs=(self.lang,)
+        )
 
     def on_finished(self):
         if self.enabled:
@@ -198,7 +202,10 @@ class DebugWorker(QObject):
                                                            'End of division (=D>) is not allowed inside a text block (<= =>)'))
                 except IndexError:
                     pass
-            if not self.current_lines[0].startswith('<S='):
+            if self.current_lines:
+                if not self.current_lines[0].startswith('<S='):
+                    self.errors.append(ParserError('Unexpected Document Start', 6, 0, 0, '', None, ''))
+            else:
                 self.errors.append(ParserError('Unexpected Document Start', 6, 0, 0, '', None, ''))
             print('DebugWorker: structural integrity check took', (time() - start_time) * 1000, 'ms')
             error_info = [(error.id, error.line, error.column, error.char, error.details) for error in self.errors]
