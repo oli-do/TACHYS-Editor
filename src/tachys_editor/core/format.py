@@ -50,7 +50,6 @@ class PasteManager:
 
     @staticmethod
     def char_level_replacements(text):
-        print(text)
         lines = text.split('\n')
         new_lines = []
         for line in lines:
@@ -77,7 +76,6 @@ class PasteManager:
                         else:
                             foreshadow = word[i:len(word)]
                             greek_pattern = '\u037e-\u03ce\u03da-\u03e4\u1f00-\u1fb0\u1fb2-\u1fb8\u1fba-\u1fd0\u1fd2-\u1fd8\u1fda-\u1fe0\u1fe2-\u1fe8\u1fea-\u1ffe\u0300-\u0301\u0313-\u0314\u0340-\u0345'
-                            print(foreshadow)
                             if re.findall(r'[' + greek_pattern + r']+', foreshadow):
                                 new_word += 'σ'
                             else:
@@ -103,7 +101,6 @@ class PasteManager:
         for dots in underdots:
             num = dots.count('$')
             text = text.replace(dots, f'.{num}')
-        print(underdots)
         return text
 
     def replace_supralinear_stroke(self, text):
@@ -128,7 +125,6 @@ class PasteManager:
     def delete_edition_line_numbers(text: str):
         results = []
         for line in text.splitlines():
-            print(line)
             line = line.strip()
             line = re.sub(r'^[0-9]+[a-z]*[\t ]*', '', line)
             line = re.sub(r'[0-9]+[a-z]*[\t ]*$', '', line)

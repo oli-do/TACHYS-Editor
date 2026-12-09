@@ -79,8 +79,8 @@ class PreferencesDialog(QDialog):
         self.register(self.html_check, settings_mgr.general, 'temporary_html_preview')
         temporary_html_layout = self._add_help_icon(
             self.html_check,
-            '<b>Enable temporary HTML Preview files</b> toggles whether HTML files are only temporarily or '
-            'permanently kept on your file system.'
+            '<b>Enable temporary HTML Preview files</b> toggles whether HTML files are deleted briefly '
+            'after their creation or permanently saved to a directory of your choice.'
         )
         layout.addRow("HTML Preview:", temporary_html_layout)
         return tab

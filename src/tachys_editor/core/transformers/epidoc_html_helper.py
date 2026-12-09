@@ -4,6 +4,7 @@ import re
 import unicodedata
 from bs4.element import Tag, ResultSet
 from tachys_editor.shared.settings import __version__
+from collections import Counter
 
 g_type_map: dict = {
         'coronis' : '⸎',
@@ -199,12 +200,29 @@ def map_resp_nodes(main_div: Tag):
                 resps_dict[basename].append(resp)
             else:
                 resps_dict[basename] = [resp]
-    for key, val in resps_dict.items():
+    resps_keys = list(resps_dict.keys())
+    names_abbr = []
+    for i in range(len(resps_keys)):
+        key = resps_keys[i]
+        val = resps_dict[key]
+        abbr = key[:2]
+        if abbr in names_abbr:
+            try:
+                if not key[:1] in names_abbr:
+                    abbr = key[:1]
+                elif not key[:3] in names_abbr:
+                    abbr = key[:3]
+                else:
+                    raise IndexError
+            except IndexError:
+                counter = Counter(names_abbr)
+                num = counter[abbr]
+                abbr += str(num)
+        names_abbr.append(abbr)
         if len(val) == 1:
-            final_dict[val[0]] = key[:2]
+            final_dict[val[0]] = abbr
         else:
             for i in range(len(val)):
-                abbr = key[:2]
                 if i == 0:
                     final_dict[val[i]] = abbr
                 else:

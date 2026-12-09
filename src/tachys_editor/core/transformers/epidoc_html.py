@@ -177,7 +177,6 @@ class EpiDoc2HTML(EpiDocTransformer):
                 output = self.append_char(output, '\ue6b7')
         elif parent_name == 'unclear':
             output = self.append_char(output, '\u0323')
-        print(node, parent_name, output)
         return output
 
     def generate_apparatus(self):

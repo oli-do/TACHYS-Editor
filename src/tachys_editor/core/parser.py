@@ -61,7 +61,7 @@ class TachysParser(QObject):
         self.errors: list[ParserError] = []
         self.file_errors: list[ParserError] = []
         self.index: int = 0
-        self.print_debug_info: bool = True
+        self.print_debug_info: bool = False
         with open(grammar_path, 'r', encoding='utf-8') as file:
             leiden_grammar = file.read()
         self.grammar = leiden_grammar
