@@ -21,9 +21,13 @@ def catch_exceptions(exception_type, value, tb):
     if crash_log_file:
         with open(crash_log_file, 'a') as f:
             f.write(f'\n[{datetime.datetime.now()}]: {error_msg}')
-    QMessageBox.critical(None,
-                         'Unexpected Error',
-                         f'An unhandled exception occurred and has been logged to "{crash_log_file}".')
+    msg = QMessageBox()
+    msg.setWindowTitle('Unexpected Error')
+    msg.setText(f'An unexpected error occurred and has been logged to "{crash_log_file}".')
+    msg.setDetailedText(error_msg)
+    msg.setIcon(QMessageBox.Icon.Critical)
+    msg.exec()
+
 
 sys.excepthook = catch_exceptions
 
