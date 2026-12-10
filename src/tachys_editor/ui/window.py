@@ -7,7 +7,7 @@ from os.path import basename
 from pathlib import Path
 from typing import Callable
 
-from PySide6.QtGui import QTextCursor, QAction, QTextCharFormat, QKeySequence
+from PySide6.QtGui import QTextCursor, QAction, QTextCharFormat, QKeySequence, QWindow
 from PySide6.QtWidgets import QMainWindow, QMenu, QMessageBox, QFileDialog, QProgressDialog
 from PySide6.QtCore import Qt, QTimer, SignalInstance, Slot, QEvent
 
@@ -35,6 +35,7 @@ class TachysEditorWindow(QMainWindow):
         super().__init__()
         screen_metrics = get_screen_metrics()
         self.resize(screen_metrics['window_width'], screen_metrics['window_height'])
+        self._visibility_connected = False
         self.parser = TachysParser()
         self.lp_transformer = LeidenPlusTransformer()
         self.ed_transformer = EpiDocTransformer()
@@ -647,10 +648,14 @@ class TachysEditorWindow(QMainWindow):
         self.editor.debug_worker.debug_executor.shutdown(wait=False, cancel_futures=True)
         event.accept()
 
-    def changeEvent(self, event):
-        if event.type() == QEvent.Type.ActivationChange:
+    def changeEvent(self, event: QEvent):
+        worker = self.editor.debug_worker
+        if event.type() == QEvent.Type.WindowStateChange:
+            if self.isMinimized() and not worker.is_running:
+                worker.disable()
+        elif event.type() == QEvent.Type.ActivationChange:
             if self.isActiveWindow():
-                self.editor.debug_worker.enable()
-            else:
-                if not self.editor.debug_worker.is_running:
-                    self.editor.debug_worker.disable()
+                worker.enable()
+            elif not self.isMinimized() and not worker.is_running:
+                worker.disable()
+        super().changeEvent(event)
