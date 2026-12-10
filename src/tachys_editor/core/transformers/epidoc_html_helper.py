@@ -227,14 +227,15 @@ def map_resp_nodes(main_div: Tag):
                     final_dict[val[i]] = abbr
                 else:
                     final_dict[val[i]] = abbr + f'<sup>{i}</sup>'
+    print(final_dict)
     return final_dict
 
 def create_html_output(text: str, resp_map: dict[str, str]):
     resp_map = dict(sorted(resp_map.items(), key=lambda item: item[1]))
     title = '<h2 style="text-align:center;">PREVIEW</h2>'
-    commentary = f'<p>This HTML file has been created with TACHYS Editor v{__version__}.</p>\n'
+    commentary = f'<p class="intro">This HTML file has been created with TACHYS Editor v{__version__}.</p>\n'
     if resp_map:
-        commentary += f'\n<p>{", ".join([f"{key} [{val}]" for key, val in resp_map.items()])}</p>'
+        commentary += f'\n<p class="references">{", ".join([f"{key} [{val}]" for key, val in resp_map.items()])}</p>'
     html_output = f"""<!DOCTYPE html>
     <html style="margin: 0; padding: 0; height: 100%; width: 100%;">
     <head>
