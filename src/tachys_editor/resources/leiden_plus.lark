@@ -39,7 +39,7 @@ LINE_NUMBER: /[0-9a-z]+/
 range: NUMBER "-" NUMBER
 LIN: "lin" | "lines"
 CHAR: "char"
-LIN_FORMAT: "perpendicular" | "inverse" | "indent" | "outdent"
+LIN_FORMAT: "perpendicular" | "inverse" | "indent" | "outdent" | "centered"
 LIN_MARGIN: ",ms" | ",md" | ",msup" | ",minf"
 DOT: "."
 LB: "-"
@@ -49,10 +49,10 @@ OR: " or "
 TEXT: /[’͵;,·˙\p{L}]+(?![\u0323\u0304])/
 TEXT_CHAR: /[\p{L}]/
 NON_DEF_TEXT: /[’͵;,·˙\p{L}\p{M}]+(?![\u0323\u0304])/
-NOTE_TEXT: /.[^*]+/
+NOTE_TEXT: /.[^*]*/
 NAME: /[a-zA-Z]+/
-RESP: /[ \-.:,()\p{L}\p{M}0-9]+/
-RESP_NO_COLON: /[ \-.,()\p{L}\p{M}0-9]+/
+RESP: /[ \-.:,;()\p{L}\p{M}0-9]+/
+RESP_NO_COLON: /[ \-.,;()\p{L}\p{M}0-9]+/
 NAME_HYPHEN: /[a-zA-Z\-]+/
 NAME_OR_NUMBER: /[a-zA-Z0-9+]+/
 FRACTION: /[0-9]+\/[0-9]+/
@@ -151,7 +151,7 @@ items: item+
     | characters_untranscribed
     | hybrid_xml
 
-?ex_or_text: ex | TEXT | illegible | supplied_lost | gap_lost | unclear | line | line_margin | line_rend | line_formatted | omitted | surplus
+?ex_or_text: ex | TEXT | illegible | supplied_lost | gap_lost | unclear | line | line_margin | line_rend | line_formatted | omitted | surplus | add_above | diacritical_element | superscripted
 
 // PRESERVATION (VACAT, VESTIGES
 vacat: "vac." [CIRCA] (range | QUANTITY | EXTENT_UNKNOWN) [LIN]
@@ -216,7 +216,7 @@ diacritical_element: " " (TEXT_CHAR | supplied_lost | gap_lost | illegible | unc
 ex: "(" items [CERT_LOW] ")"
 expansion: "(" ex_or_text+ ")"
 
-// APPARATUS: must be improved for the transformer; careful: sometimes CERT_LOW, ocasionally CERTAINTY_MATCH
+// APPARATUS
 ?app_item: item | line_break_app
 ?app_items: app_item+
 lem: app_items [CERTAINTY_MATCH] ["=" RESP]
