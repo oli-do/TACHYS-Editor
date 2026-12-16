@@ -430,6 +430,13 @@ class LeidenPlusTransformer(Transformer):
         cert_low = children[1]
         if not cert_low:
             cert_low = ''
+        return f'<reg{cert_low}>{items}</reg>'
+
+    def reg_lang(self, children):
+        items = children[0]
+        cert_low = children[1]
+        if not cert_low:
+            cert_low = ''
         lang = children[2]
         if lang:
             lang = f' xml:lang="{lang}"'

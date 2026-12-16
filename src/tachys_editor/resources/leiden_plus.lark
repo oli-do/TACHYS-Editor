@@ -227,9 +227,11 @@ app_ed_multi: "<:" lem "||ed||" rdg ("|" rdg)+ ":>"
 app_element_cl: app_items [CERT_LOW]
 app_element_cm: app_items [CERTAINTY_MATCH]
 
-reg: app_items [CERT_LOW] ["=" LANG]
-app_reg: "<:" reg "|reg|" app_element_cm ":>"
-app_reg_multi: "<:" reg ("|" reg)+ "||reg||" app_element_cm ":>"
+reg: app_items [CERT_LOW]
+reg_lang: non_def_lang_item+ [CERT_LOW] "=" LANG
+?reg_element: reg | reg_lang
+app_reg: "<:" reg_element "|reg|" app_element_cm ":>"
+app_reg_multi: "<:" reg_element ("|" reg_element)+ "||reg||" app_element_cm ":>"
 
 app_corr: "<:" app_element_cl "|corr|" app_element_cm ":>"
 
@@ -250,7 +252,7 @@ characters_untranscribed: "(Chars: " [CIRCA] (QUANTITY | range | EXTENT_UNKNOWN)
 
 // HYBRID XML
 XML_TAG: /<\/?[a-zA-Z_][\w:.-]*[^>]*>/
-hybrid_xml: [_LINE_START] "§" XML_TAG+ [TEXT] [XML_TAG+] "§"
+hybrid_xml: [_LINE_START] "§" XML_TAG+ [NON_DEF_TEXT] [XML_TAG+] "§"
 
 // TEXT
 text_full_stop: DOT

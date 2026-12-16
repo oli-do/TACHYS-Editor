@@ -30,6 +30,8 @@ def get_lang_chars(lang: Literal['grc', 'la', 'cop', 'any']):
         lang_chars = coptic_text
     elif lang == 'any':
         lang_chars = r'\p{L}'
+    else:
+        lang_chars = r'\p{L}'
     return lang_chars
 
 
