@@ -156,8 +156,12 @@ class LeidenPlusTransformer(Transformer):
         xml = ' cert="low"'
         return xml
 
-    def CERTAINTY_MATCH(self, _):
-        xml = '<certainty match=".." locus="value"/>'
+    def CERTAINTY_LOCUS_VALUE(self, _):
+        xml = '<certainty match="../@value" locus="value"/>'
+        return xml
+
+    def CERTAINTY_LOCUS_NAME(self, _):
+        xml = '<certainty match=".." locus="name"/>'
         return xml
 
     @v_args(inline=True)
@@ -281,13 +285,16 @@ class LeidenPlusTransformer(Transformer):
     def ancient_number(self, children):
         rend_tick = children[1]
         value = children[2]
+        certainty_match = children[3]
+        if not certainty_match:
+            certainty_match = ''
         if value:
             value = f' value="{value}"'
         else:
             value = ''
         if not rend_tick:
             rend_tick = ''
-        return inner_xml(f'<num{value}{rend_tick}>', children[0], '</num>')
+        return inner_xml(f'<num{value}{rend_tick}>', children[0], f'{certainty_match}</num>')
 
     @v_args(inline=True)
     def ancient_number_no_text(self, value):
@@ -329,14 +336,21 @@ class LeidenPlusTransformer(Transformer):
     def gap_lost(self, children):
         precision = children[0]
         quantity_extent = children[1]
-        or_gap_lost = children[2]
-        gap_lost = children[3]
+        certainty_match = children[2]
+        if not certainty_match:
+            certainty_match = ''
+        or_gap_lost = children[3]
+        gap_lost = children[4]
         if not or_gap_lost:
             or_gap_lost = ''
             gap_lost = ''
         if precision == '.':
             precision = ''
-        return f'<gap reason="lost"{quantity_extent} unit="character"{precision}/>{or_gap_lost}{gap_lost}'
+        if not certainty_match:
+            return f'<gap reason="lost"{quantity_extent} unit="character"{precision}/>{or_gap_lost}{gap_lost}'
+        else:
+            return f'<gap reason="lost"{quantity_extent} unit="character"{precision}>{certainty_match}</gap>{or_gap_lost}{gap_lost}'
+
 
     @v_args(meta=True)
     def supplied_lost(self, meta, children):
