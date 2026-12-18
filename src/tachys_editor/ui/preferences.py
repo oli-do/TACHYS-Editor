@@ -1,7 +1,9 @@
+import os
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QDialog, QTabWidget, QWidget, QHBoxLayout,
     QVBoxLayout, QFormLayout, QCheckBox, QComboBox, QScrollArea,
-    QSpinBox, QDialogButtonBox, QLabel, QKeySequenceEdit, QMessageBox, QStyleFactory, QToolButton, QToolTip
+    QSpinBox, QDialogButtonBox, QLabel, QKeySequenceEdit, QMessageBox, QStyleFactory, QToolButton, QToolTip, QSlider
 )
 from PySide6.QtGui import QCursor, QFontDatabase, QKeySequence
 from PySide6.QtCore import Slot
@@ -72,6 +74,15 @@ class PreferencesDialog(QDialog):
             'instead of cancelling the conversion with an error or skipping the affected node.')
         layout.addRow("XML Import:", xml_import_layout)
 
+        self.html_check = QCheckBox("Enable temporary HTML Preview files")
+        self.html_check.setChecked(settings_mgr.general.temporary_html_preview)
+        self.register(self.html_check, settings_mgr.general, 'temporary_html_preview')
+        temporary_html_layout = self._add_help_icon(
+            self.html_check,
+            '<b>Enable temporary HTML Preview files</b> toggles whether HTML files are deleted briefly '
+            'after their creation or permanently saved to a directory of your choice.'
+        )
+        layout.addRow("HTML Preview:", temporary_html_layout)
         return tab
 
     @staticmethod
@@ -106,17 +117,20 @@ class PreferencesDialog(QDialog):
         layout.addRow("UI Font Size:", self.ui_font_size_spin)
         return tab
 
-    def _add_help_icon(self, widget, help_message: str) -> QHBoxLayout:
+    def _add_help_icon(self, widget: QWidget | list[QWidget], help_message: str) -> QHBoxLayout:
+        if isinstance(widget, QWidget):
+            widget = [widget]
         help_icon = self.style().standardIcon(self.style().StandardPixmap.SP_MessageBoxQuestion)
         help_button = QToolButton(self)
         help_button.setIcon(help_icon)
         help_button.setAutoRaise(True)
         help_button.clicked.connect(lambda: self.on_help_item_clicked(help_message))
         row_container = QHBoxLayout()
-        row_container.addWidget(widget)
+        for i in range(len(widget)):
+            row_container.addWidget(widget[i])
+            row_container.setStretch(i, 0)
         row_container.addWidget(help_button)
-        row_container.setStretch(0, 1)
-        row_container.setStretch(1, 0)
+        row_container.setStretch(-1, 0)
         return row_container
 
     @Slot(str)
@@ -147,13 +161,23 @@ class PreferencesDialog(QDialog):
         self.debug_delay_spin.setRange(1, 300)
         self.debug_delay_spin.setValue(settings_mgr.editor.debug_delay)
         self.debug_delay_spin.setSuffix(' ms')
-        self.debug_delay_spin.setToolTip('Increasing this can reduce performance issues on weaker systems.')
         self.register(self.debug_delay_spin, settings_mgr.editor, 'debug_delay')
         debug_delay_layout = self._add_help_icon(self.debug_delay_spin,
                                                  '<b>Debug Delay</b> adds a pause between the user typing '
-                                                 'text and the debugging process. This can reduce performance issues on '
-                                                 'weaker systems.')
-
+                                                 'text and the debugging process. Increasing this can reduce '
+                                                 'performance issues on weaker systems.')
+        self.num_debug_threads_label = QLabel()
+        self.num_debug_threads_slider = QSlider(Qt.Orientation.Horizontal)
+        self.num_debug_threads_slider.valueChanged.connect(lambda val: self.num_debug_threads_label.setText(str(val)))
+        self.num_debug_threads_slider.valueChanged.connect(self.set_restart_required_true)
+        self.num_debug_threads_slider.setRange(1, os.cpu_count() - 1)
+        self.num_debug_threads_slider.setValue(settings_mgr.editor.num_debug_threads)
+        self.register(self.num_debug_threads_slider, settings_mgr.editor, 'num_debug_threads')
+        debug_threads_layout = self._add_help_icon([self.num_debug_threads_label, self.num_debug_threads_slider],
+                                                   '<b>Debug Threads</b> controls the number of threads '
+                                                   'that are used for debugging. Decreasing this will reduce '
+                                                   'performance issues and RAM usage on weaker systems but may '
+                                                   'significantly slow down TACHYS. Recommended minimum: 3')
         scroll_shortcuts = QScrollArea()
         scroll_shortcuts.setWidgetResizable(True)
         container_widget = QWidget()
@@ -172,6 +196,7 @@ class PreferencesDialog(QDialog):
         layout.addRow('Font:', font_combo_layout)
         layout.addRow('Default Language:', default_language_layout)
         layout.addRow("Debug Delay:", debug_delay_layout)
+        layout.addRow('Debug Threads:', debug_threads_layout)
         layout.addRow('Shortcuts:', scroll_shortcuts)
         return tab
 
@@ -185,7 +210,7 @@ class PreferencesDialog(QDialog):
     def save_settings(self):
         for element in self.registered_elements:
             ui_element, target, attr = element
-            if isinstance(ui_element, QSpinBox):
+            if isinstance(ui_element, QSpinBox) or isinstance(ui_element, QSlider):
                 setattr(target, attr, ui_element.value())
             elif isinstance(ui_element, QComboBox):
                 setattr(target, attr, ui_element.currentText())
@@ -194,7 +219,7 @@ class PreferencesDialog(QDialog):
             elif isinstance(ui_element, QKeySequenceEdit):
                 setattr(target, attr, ui_element.keySequence().toString())
             else:
-                print(f'{type(ui_element)} is not yet supported.')
+                print(f'save_settings: {type(ui_element)} is not yet supported.')
         settings_mgr.write_settings()
         if self.restart_required:
             QMessageBox().information(self, "Application Restart Required",
@@ -203,7 +228,7 @@ class PreferencesDialog(QDialog):
     def update_ui_values(self):
         for element in self.registered_elements:
             ui_element, target, attr = element
-            if isinstance(ui_element, QSpinBox):
+            if isinstance(ui_element, QSpinBox) or isinstance(ui_element, QSlider):
                 ui_element.setValue(getattr(target, attr))
             elif isinstance(ui_element, QComboBox):
                 ui_element.setCurrentText(getattr(target, attr))
@@ -249,7 +274,7 @@ class PreferencesDialog(QDialog):
                     default_value = target.__dataclass_fields__[attr].default
                     ui_element.setKeySequence(default_value)
                 display_attrs = [self.get_field_title(a) for a in attrs]
-                key_sequence_warnings.append(f'{', '.join(display_attrs)}: "{sequence}" - duplicates detected.')
+                key_sequence_warnings.append(f'{", ".join(display_attrs)}: "{sequence}" - duplicates detected.')
 
         if key_sequence_warnings:
             QMessageBox.warning(self, 'Key Binding Conflicts Detected',

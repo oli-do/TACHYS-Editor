@@ -3,6 +3,8 @@ import bisect
 import re
 import unicodedata
 from bs4.element import Tag, ResultSet
+from tachys_editor.shared.settings import __version__
+from collections import Counter
 
 g_type_map: dict = {
         'coronis' : '⸎',
@@ -198,27 +200,52 @@ def map_resp_nodes(main_div: Tag):
                 resps_dict[basename].append(resp)
             else:
                 resps_dict[basename] = [resp]
-    for key, val in resps_dict.items():
+    resps_keys = list(resps_dict.keys())
+    names_abbr = []
+    for i in range(len(resps_keys)):
+        key = resps_keys[i]
+        val = resps_dict[key]
+        abbr = key[:2]
+        if abbr in names_abbr:
+            try:
+                if not key[:1] in names_abbr:
+                    abbr = key[:1]
+                elif not key[:3] in names_abbr:
+                    abbr = key[:3]
+                else:
+                    raise IndexError
+            except IndexError:
+                counter = Counter(names_abbr)
+                num = counter[abbr]
+                abbr += str(num)
+        names_abbr.append(abbr)
         if len(val) == 1:
-            final_dict[val[0]] = key[:2]
+            final_dict[val[0]] = abbr
         else:
             for i in range(len(val)):
-                abbr = key[:2]
                 if i == 0:
                     final_dict[val[i]] = abbr
                 else:
                     final_dict[val[i]] = abbr + f'<sup>{i}</sup>'
+    print(final_dict)
     return final_dict
 
 def create_html_output(text: str, resp_map: dict[str, str]):
     resp_map = dict(sorted(resp_map.items(), key=lambda item: item[1]))
     title = '<h2 style="text-align:center;">PREVIEW</h2>'
-    commentary = '<p>This text has been created with TACHYS Editor.</p>\n'
-    commentary += f'\n<p>{", ".join([f"{key} [{val}]" for key, val in resp_map.items()])}</p>'
+    commentary = f'<p class="intro">This HTML file has been created with TACHYS Editor v{__version__}.</p>\n'
+    if resp_map:
+        commentary += f'\n<p class="references">{", ".join([f"{key} [{val}]" for key, val in resp_map.items()])}</p>'
     html_output = f"""<!DOCTYPE html>
     <html style="margin: 0; padding: 0; height: 100%; width: 100%;">
     <head>
     <meta http-equiv="content-type" content="text/html; charset=UTF-8">
+    <title>TACHYS Editor - HTML Preview</title>
+    <style>
+    .lb {{
+        padding-right: 30px;
+    }}
+    </style>
     </head>
     <body style="margin: 0; padding: 2cm 0; min-height: 100%; width: 100%; display: flex; justify-content: center; align-items: flex-start; background: #f0f0f0;">
     <div style="font-family: 'IFAO-Grec Unicode'; font-size: 11px; width: 21cm; border: 0.5px solid gray; background: white; padding: 2.54cm; box-sizing: border-box; box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15);">

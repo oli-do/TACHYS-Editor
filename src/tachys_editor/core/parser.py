@@ -6,7 +6,7 @@ from PySide6.QtCore import QObject, Signal
 
 from tachys_editor.shared.grammar import build_text_rules
 from tachys_editor.shared.classes import ParserError
-from tachys_editor.core.transformers.leiden_plus_transformer import LeidenPlusTransformer
+from tachys_editor.core.transformers.leiden_plus_epidoc import LeidenPlusTransformer
 
 import unicodedata
 from lark import Lark, exceptions
@@ -61,7 +61,7 @@ class TachysParser(QObject):
         self.errors: list[ParserError] = []
         self.file_errors: list[ParserError] = []
         self.index: int = 0
-        self.print_debug_info: bool = True
+        self.print_debug_info: bool = False
         with open(grammar_path, 'r', encoding='utf-8') as file:
             leiden_grammar = file.read()
         self.grammar = leiden_grammar
@@ -72,10 +72,10 @@ class TachysParser(QObject):
         self.transformer = LeidenPlusTransformer()
 
     def set_language(self, lang: Literal['grc', 'la', 'cop', 'any']):
-        if lang == 'la':
-            self.set_unicode_normalization('NFD')
-        else:
+        if lang == 'grc':
             self.set_unicode_normalization('NFC')
+        else:
+            self.set_unicode_normalization('NFD')
         grammar_lines = self.grammar.splitlines()
         index_text_rule = None
         index_text_char_rule = None
@@ -83,7 +83,7 @@ class TachysParser(QObject):
             target = grammar_lines[i]
             if target.startswith('TEXT:'):
                 index_text_rule = i
-            if target.startswith('TEXT_CHAR:'):
+            elif target.startswith('TEXT_CHAR:'):
                 index_text_char_rule = i
         if not index_text_rule or not index_text_char_rule:
             return False
@@ -154,10 +154,10 @@ class TachysParser(QObject):
                 char = error.char
                 if char in validate:
                     needs_validation.append(error.line)
+                if self.unicode_normalization == 'NFD':
+                    error.column = self.get_nfc_position(lines[error.line], error.column) + 1
             elif error.id == 2:
                 needs_validation.append(error.line)
-            if self.unicode_normalization == 'NFD':
-                error.column = self.get_nfc_position(lines[error.line], error.column - 2) + 1
         if not needs_validation:
             return errors, transformed
         pairs = []

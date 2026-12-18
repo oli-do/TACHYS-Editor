@@ -106,7 +106,8 @@ class TachysEditor(QPlainTextEdit):
         self.setFont(font)
         self.line_text = ''
         self.line_break = False
-        self.do_debugging = True
+        self.do_debugging = False
+        self.language = ''
         self.last_debugging_request_when = 0
         self._enter_pressed = False
         self.setWordWrapMode(QTextOption.WrapMode.NoWrap)
@@ -116,6 +117,7 @@ class TachysEditor(QPlainTextEdit):
         self.selected_text = ''
         self.left_widget = LeftWidget(self)
         self.blockCountChanged.connect(self.update_left_widget_width)
+        self.last_block_count = self.blockCount()
         self.updateRequest.connect(self.update_left_widget_area)
         self.update_left_widget_width(0)
         self.highlighter = TachysHighlighter(self.document())
@@ -200,27 +202,52 @@ class TachysEditor(QPlainTextEdit):
         self.highlight_current_line()
 
     def set_language(self, lang: Literal['grc', 'la', 'cop', 'any']):
+        self.language = lang
         parser.set_language(lang)
         self.highlighter.update_error_highlighting([])
         self.highlighter.text = get_lang_chars(lang)
         self.debug_worker.set_language(lang)
         self.lines_changed = [i for i in range(self.blockCount())]
 
-    def on_contents_change(self, position, _, __):
-        block = self.document().findBlock(position)
-        line = block.blockNumber()
-        print(f'on_contents_change: line {line}')
-        self.lines_changed.append(line)
-        if line == 0:
-            text = block.text().strip()
+    def on_contents_change(self, position, chars_removed, chars_added):
+        if not self.do_debugging:
+            return
+        start_block = self.document().findBlock(position)
+        start_line = start_block.blockNumber()
+        print(f'on_contents_change: start_line {start_line}')
+        end_position = position + chars_removed
+        end_block = self.document().findBlock(end_position)
+        end_line_removed = end_block.blockNumber()
+        end_position = position + chars_added
+        end_block = self.document().findBlock(end_position)
+        end_line_added = end_block.blockNumber()
+        if end_line_added > end_line_removed:
+            end_line = end_line_added
+        else:
+            end_line = end_line_removed
+        if end_line < 0:
+            end_line = 0
+        print(f'on_contents_change: end_line {end_line}')
+        self.lines_changed.append(start_line)
+        if end_line > start_line:
+            for i in range(start_line, end_line + 1):
+                self.lines_changed.append(i)
+        else:
+            self.lines_changed.append(start_line)
+        if start_line == 0 or end_line == 0:
+            text = start_block.text().strip()
             if text == '<S=.grc':
-                self.set_language('grc')
+                if not self.language == 'grc':
+                    self.set_language('grc')
             elif text == '<S=.la':
-                self.set_language('la')
+                if not self.language == 'la':
+                    self.set_language('la')
             elif text == '<S=.cop':
-                self.set_language('cop')
+                if not self.language == 'cop':
+                    self.set_language('cop')
             else:
-                self.set_language('any')
+                if not self.language == 'any':
+                    self.set_language('any')
         if self.do_debugging:
             self.request_debugging()
 
@@ -279,16 +306,18 @@ class TachysEditor(QPlainTextEdit):
         return space
 
     def update_left_widget_width(self, _):
-        self.setViewportMargins(self.left_widget_width(), 0, 0, 0)
+        self.last_block_count = self.blockCount()
+        new_width = self.left_widget_width()
+        if self.viewportMargins().left() != new_width:
+            self.setViewportMargins(self.left_widget_width(), 0, 0, 0)
 
-    def update_left_widget_area(self, rect, dy):
+    def update_left_widget_area(self, rect: QRect, dy):
+        current_block_count = self.blockCount()
         if dy:
             self.left_widget.scroll(0, dy)
         else:
-            self.left_widget.update(0, rect.y(), self.left_widget.width(), rect.height())
-
-        if rect.contains(self.viewport().rect()):
-            self.update_left_widget_width(0)
+            if current_block_count != self.last_block_count:
+                self.left_widget.update(0, rect.y(), self.left_widget.width(), rect.height())
 
     def left_widget_paint_event(self, event):
         painter = QPainter(self.left_widget)
@@ -346,9 +375,9 @@ class TachysEditor(QPlainTextEdit):
     def resizeEvent(self, event):
         super().resizeEvent(event)
         cr = self.contentsRect()
-        self.left_widget.setGeometry(
-            QRect(cr.left(), cr.top(), self.left_widget_width(), cr.height())
-        )
+        new_geometry = QRect(cr.left(), cr.top(), self.left_widget_width(), cr.height())
+        if self.left_widget.geometry() != new_geometry:
+            self.left_widget.setGeometry(new_geometry)
 
     def wheelEvent(self, event):
         if event.modifiers() == Qt.KeyboardModifier.ControlModifier:

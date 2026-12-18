@@ -7,25 +7,27 @@ from os.path import basename
 from pathlib import Path
 from typing import Callable
 
-from PySide6.QtGui import QTextCursor, QAction, QTextCharFormat, QKeySequence
+from PySide6.QtGui import QTextCursor, QAction, QTextCharFormat, QKeySequence, QWindow
 from PySide6.QtWidgets import QMainWindow, QMenu, QMessageBox, QFileDialog, QProgressDialog
-from PySide6.QtCore import Qt, QTimer, SignalInstance, Slot
+from PySide6.QtCore import Qt, QTimer, SignalInstance, Slot, QEvent
 
 from tachys_editor.ui.editor import TachysEditor
 from tachys_editor.ui.docks import BottomDock
 from tachys_editor.core.change_tracker import ChangeTracker
 from tachys_editor.core.parser import TachysParser
-from tachys_editor.core.transformers.leiden_plus_transformer import LeidenPlusTransformer
-from tachys_editor.core.transformers.xml_transformer import EpiDocTransformer
+from tachys_editor.core.transformers.leiden_plus_epidoc import LeidenPlusTransformer
+from tachys_editor.core.transformers.epidoc_leiden_plus import EpiDocTransformer
 from tachys_editor.core.transformers.tei_builder import TEIBuilder
-from tachys_editor.core.transformers.preview import EpiDoc2HTML
+from tachys_editor.core.transformers.epidoc_html import EpiDoc2HTML
 from tachys_editor.core.ai import AIManager
 from tachys_editor.core.update import Updater
 from tachys_editor.shared.settings import tracking_dir, settings_mgr, app_name, get_screen_metrics, __version__
 from tachys_editor.shared.objects import parser
 from tachys_editor.shared.transformer_helper import validate_epidoc_tei
+from tachys_editor.shared.warnings import warn_os_error, warn_permission_error
 from tachys_editor.ui.preferences import PreferencesDialog
 from tachys_editor.ui.usability.apparatus import ApparatusCreatorDialog
+from tachys_editor.core.transformers.html_docx import HTML2Docx
 
 
 class TachysEditorWindow(QMainWindow):
@@ -33,10 +35,12 @@ class TachysEditorWindow(QMainWindow):
         super().__init__()
         screen_metrics = get_screen_metrics()
         self.resize(screen_metrics['window_width'], screen_metrics['window_height'])
+        self._visibility_connected = False
         self.parser = TachysParser()
         self.lp_transformer = LeidenPlusTransformer()
         self.ed_transformer = EpiDocTransformer()
         self.html_transformer = EpiDoc2HTML()
+        self.docx_transformer = HTML2Docx(self)
         self.tei_builder = TEIBuilder()
         self.tracker = ChangeTracker(tracking_dir)
         self.ai_mgr = AIManager()
@@ -99,7 +103,7 @@ class TachysEditorWindow(QMainWindow):
         self.add_menu_action(file_menu, 'Open', lambda: self.open_file(), QKeySequence.StandardKey.Open)
         self.add_menu_action(file_menu, 'Save', lambda: self.save_file(False, self.create_leiden_file()), QKeySequence.StandardKey.Save)
         self.add_menu_action(file_menu, 'Save As', lambda: self.save_file(True, self.create_leiden_file()), QKeySequence.StandardKey.SaveAs)
-        self.add_menu_action(file_menu, 'Export to XML', self.export_to_xml, 'Ctrl+E')
+        self.add_menu_action(file_menu, 'Export to XML', lambda: self.export_to_xml(True), 'Ctrl+E')
         self.add_menu_action(file_menu, 'Export to TXT', self.export_to_txt, 'Ctrl+Shift+E')
         # Edit Menu
         edit_menu = self.menubar.addMenu('Edit')
@@ -244,7 +248,8 @@ class TachysEditorWindow(QMainWindow):
         self.add_menu_action(submenu_zoom, 'Zoom Out', self.editor.zoomOut, shortcuts.zoom_out, tooltip='Alternatively: Ctrl+Mousewheel Down')
         view_menu.addMenu(submenu_zoom)
         self.add_menu_action(view_menu, 'Problems', lambda: self.bottom_dock.setVisible(True))
-        self.add_menu_action(view_menu, 'Preview (HTML)', lambda: self.export_to_xml(True))
+        self.add_menu_action(view_menu, 'Preview (HTML)', lambda: self.export_to_html(True))
+        self.add_menu_action(view_menu, 'Preview (DOCX)', self.export_to_docx)
         # Settings Menu
         settings_menu = self.menuBar().addMenu('Settings')
         self.add_menu_action(settings_menu, 'Preferences', lambda: self.preferences_dialog.show())
@@ -368,12 +373,35 @@ class TachysEditorWindow(QMainWindow):
         text = self.editor.toPlainText()
         self.save_file(True, text, '*.txt')
 
+    def export_to_html(self, save_file: bool=True):
+        xml = self.export_to_xml(False)
+        html_out = self.html_transformer.transform(xml)
+        if save_file:
+            if settings_mgr.general.temporary_html_preview:
+                with tempfile.NamedTemporaryFile('w', suffix='.html', delete=False, encoding='utf-8') as f:
+                    f.write(html_out)
+                    temp_file_name = f.name
+                webbrowser.open('file://' + os.path.abspath(temp_file_name))
+                self.timer.singleShot(5000, lambda: os.remove(temp_file_name))
+            else:
+                file = self.save_file(True, html_out, '*.html')
+                webbrowser.open('file://' + file)
+            return html_out
+        else:
+            return html_out
+
+    def export_to_docx(self):
+        path, _ = self.file_dialog.getOpenFileName(filter='*.docx')
+        if path:
+            html = self.export_to_html(False)
+            self.docx_transformer.convert(html, path)
+
     @Slot(int)
     def update_progress_dialog(self, percentage: int):
         if isinstance(self.progress_dialog, QProgressDialog) and self.progress_dialog.isVisible():
             self.progress_dialog.setValue(percentage)
 
-    def export_to_xml(self, preview: bool=False):
+    def export_to_xml(self, save_file: bool=True):
         if self.editor.debug_worker.is_running or self.editor.debug_timer.isActive():
             self.progress_dialog = QProgressDialog()
             self.progress_dialog.setWindowTitle("Processing")
@@ -384,11 +412,11 @@ class TachysEditorWindow(QMainWindow):
                                                 Qt.WindowType.CustomizeWindowHint)
             self.progress_dialog.setWindowModality(Qt.WindowModality.ApplicationModal)
             self.progress_dialog.setAutoClose(True)
-            self.progress_dialog.exec_()
+            self.progress_dialog.exec()
         if self.editor.debug_worker.errors:
             QMessageBox.critical(self, 'Unhandled Leiden+ Errors', 'There are unhandled Leiden+ errors. '
                                                                    'Export aborted.')
-            return
+            return None
         xml_lines = [line[1] for line in sorted(self.editor.debug_worker.xml_lines.items())]
         inner_body = '\n'.join(xml_lines) + '</div>'
         if self.xml_origin:
@@ -397,15 +425,9 @@ class TachysEditorWindow(QMainWindow):
             xml = self.tei_builder.build_placeholder(inner_body)
         is_valid_tei, info = validate_epidoc_tei(xml)
         if is_valid_tei:
-            if not preview:
+            if save_file:
                 self.save_file(True, xml, '*.xml')
-            else:
-                html_out = self.html_transformer.transform(xml)
-                with tempfile.NamedTemporaryFile('w', suffix='.html', delete=False, encoding='utf-8') as f:
-                    f.write(html_out)
-                    temp_file_name = f.name
-                webbrowser.open('file://' + os.path.abspath(temp_file_name))
-                self.timer.singleShot(5000, lambda: os.remove(temp_file_name))
+            return xml
         else:
             msg = QMessageBox()
             msg.setWindowTitle('Export Failed')
@@ -418,6 +440,7 @@ class TachysEditorWindow(QMainWindow):
             msg.setDetailedText(error)
             msg.setIcon(QMessageBox.Icon.Critical)
             msg.exec()
+            return None
 
     def add_menu_action(self, menu: QMenu, action_name: str, action_connector: Callable | None = None, shortcut = None, tooltip: str = ''):
         action = QAction(action_name, self)
@@ -572,7 +595,7 @@ class TachysEditorWindow(QMainWindow):
     def save_file(self, show_dialog, text_to_write: str, file_filter='*.leiden'):
         if not self.saving_enabled:
             QMessageBox.warning(self, 'Saving Disabled', 'Due to the current viewing mode, saving is disabled.')
-            return False
+            return None
         if show_dialog or not self.file_path.endswith('.leiden'):
             last_dir_out = settings_mgr.general.last_dir_out_
             if last_dir_out:
@@ -582,18 +605,25 @@ class TachysEditorWindow(QMainWindow):
         elif file_filter == '*.leiden':
             path = self.file_path
         else:
-            return False
+            return None
         if path:
-            with open(path, 'w', encoding='utf-8') as file:
-                file.write(text_to_write)
+            try:
+                with open(path, 'w', encoding='utf-8') as file:
+                    file.write(text_to_write)
+                if not file_filter in  ['*.leiden', '*.html']:
+                    QMessageBox.information(self, 'Success', f'Successfully wrote {path}.')
+            except PermissionError:
+                warn_permission_error(self)
+            except OSError as e:
+                warn_os_error(e, self)
             if file_filter == '*.leiden':
                 self.file_path = path
                 self.set_window_title(path)
                 if self.tracker.active:
                     self.tracker.write_changes(self.get_tracked_file_name(), self.editor.toPlainText())
-            return True
+            return path
         else:
-            return False
+            return None
 
     def update_settings(self):
         settings_mgr.editor.zoom_level_ = self.editor.get_zoom_level()
@@ -617,3 +647,15 @@ class TachysEditorWindow(QMainWindow):
         self.disconnect_signal(self.editor.debug_worker.signal_progress)
         self.editor.debug_worker.debug_executor.shutdown(wait=False, cancel_futures=True)
         event.accept()
+
+    def changeEvent(self, event: QEvent):
+        worker = self.editor.debug_worker
+        if event.type() == QEvent.Type.WindowStateChange:
+            if self.isMinimized() and not worker.is_running:
+                worker.disable()
+        elif event.type() == QEvent.Type.ActivationChange:
+            if self.isActiveWindow():
+                worker.enable()
+            elif not self.isMinimized() and not worker.is_running:
+                worker.disable()
+        super().changeEvent(event)

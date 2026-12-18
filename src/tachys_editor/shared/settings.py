@@ -7,7 +7,7 @@ from PySide6.QtGui import QFontDatabase
 
 app_name = 'TACHYS Editor'
 data_dir = user_data_dir(appname=app_name, appauthor=False)
-__version__ = '0.10.1'
+__version__ = '0.11.0'
 tracking_dir = os.path.join(data_dir, 'changes')
 config_file_path = os.path.join(data_dir, 'config.json')
 
@@ -49,6 +49,7 @@ def get_screen_metrics() -> dict:
 class GeneralSettings:
     auto_save_on_exit: bool = field(default=True)
     allow_unsupported_tei: bool = field(default=False)
+    temporary_html_preview: bool = field(default=True)
     last_dir_in_: str = field(default='')
     last_dir_out_: str = field(default='')
     feature_track_changes_: bool = field(default=False)
@@ -92,6 +93,7 @@ class EditorSettings:
     zoom_level_: float = field(default=1.0)
     last_file_: str = field(default='')
     debug_delay: int = field(default=150)
+    num_debug_threads: int = field(default=os.cpu_count() - 1)
     scroll_val_: int = field(default=0)
     text_cursor_pos_: int = field(default=0)
     shortcuts: EditorShortcuts = field(default_factory=EditorShortcuts)

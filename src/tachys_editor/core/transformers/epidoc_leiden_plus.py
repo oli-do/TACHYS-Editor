@@ -76,6 +76,8 @@ class EpiDocTransformer:
 
     def convert(self, node: Tag) -> str:
         result = []
+        if node.name == 'desc':
+            return ''
         for content in node.contents:
             if isinstance(content, Tag):
                 result.append(self.transform_node(content))
@@ -309,7 +311,7 @@ class EpiDocTransformer:
         elif rend == 'subscript':
             return '\\|', '|/'
         elif rend == 'supraline':
-            if len(text) > 1:
+            if len(text) > 1 or len(text) == 0:
                 return '¯', '¯'
             else:
                 return '', '\u0304'
@@ -329,18 +331,17 @@ class EpiDocTransformer:
         except KeyError:
             return self.essential_attribute_missing(node, 'unit')
         desc = node.find('desc')
-        desc_text = desc.get_text()
+        desc_text = desc.get_text(strip=True)
         intro = 'Lang'
-        if unit == 'line':
-            unit = 'lines'
-        else:
-            unit = 'char'
         if desc_text == 'non transcribed':
             if unit == 'line':
                 intro = 'Lines'
             else:
                 intro = 'Chars'
             unit = 'non transcribed'
+            desc_text = ''
+        else:
+            desc_text += ' '
         if 'precision' in attrs:
             precision_low = 'ca.'
         else:
@@ -351,15 +352,15 @@ class EpiDocTransformer:
                 at_most = attrs['atMost']
             except KeyError:
                 return self.essential_attribute_missing(node, 'atMost')
-            return f'({intro}: ', f'{at_least}-{at_most} {unit})'
+            return f'({intro}: ', f'{desc_text}{at_least}-{at_most} {unit})'
         elif 'extent' in attrs:
-            return f'({intro}: ', f'? {unit})'
+            return f'({intro}: ', f'{desc_text}? {unit})'
         elif 'quantity' in attrs:
             try:
                 quantity = attrs['quantity']
             except KeyError:
                 return self.essential_attribute_missing(node, 'quantity')
-            return f'({intro}: ', f'{precision_low}{quantity} {unit})'
+            return f'({intro}: ', f'{desc_text}{precision_low}{quantity} {unit})'
         else:
             return self.unsupported_attribute(node)
 
@@ -367,15 +368,33 @@ class EpiDocTransformer:
     def desc(node: Tag):
         return '', ''
 
+    @staticmethod
+    def get_certainty_match(node: Tag):
+        for child in node.children:
+            if isinstance(child, Tag):
+                if child.name == 'certainty':
+                    if 'match' in child.attrs:
+                        return '(?)'
+        return ''
+
     def gap(self, node: Tag):
         attrs = node.attrs
         try:
             reason = str(attrs['reason'])
         except KeyError:
             return self.essential_attribute_missing(node, 'reason')
+        try:
+            unit = attrs['unit']
+        except KeyError:
+            return self.essential_attribute_missing(node, 'unit')
+        cert_match = self.get_certainty_match(node)
         if reason == 'lost':
-            gap_start = '['
-            gap_end = ']'
+            if unit == 'line':
+                gap_start = 'lost'
+                gap_end = ''
+            else:
+                gap_start = '['
+                gap_end = ']'
         elif reason == 'illegible':
             gap_start = ''
             gap_end = ''
@@ -383,18 +402,16 @@ class EpiDocTransformer:
             return self.gap_ellipsis(node)
         else:
             return self.unsupported_attribute_value(node, 'reason', reason)
-        try:
-            unit = attrs['unit']
-        except KeyError:
-            return self.essential_attribute_missing(node, 'unit')
         for child in node.children:
             if isinstance(child, Tag):
-                if child.name == 'desc' and child.get_text() == 'vestiges':
+                if child.name == 'desc' and child.get_text(strip=True) == 'vestiges':
                     gap_start = 'vestig'
                     gap_end = ''
                     node.clear()
         if unit == 'character':
             unit = ''
+        elif unit == 'line':
+            unit = 'lin'
         if 'precision' in attrs:
             precision_low = 'ca.'
         else:
@@ -405,24 +422,28 @@ class EpiDocTransformer:
                 at_most = attrs['atMost']
             except KeyError:
                 return self.essential_attribute_missing(node, 'atMost')
-            return f'{gap_start}.{at_least}-{at_most}{unit}{gap_end}', ''
+            return f'{gap_start}.{at_least}-{at_most}{unit}{cert_match}{gap_end}', ''
         elif 'extent' in attrs:
             if not unit:
-                return f'{gap_start}.?{unit}{gap_end}', ''
+                return f'{gap_start}.?{unit}{cert_match}{gap_end}', ''
             else:
-                return f'lost.?lin', ''
+                return f'{gap_start}.?{unit}{cert_match}', ''
         elif 'quantity' in attrs:
             try:
                 quantity = attrs['quantity']
             except KeyError:
                 return self.essential_attribute_missing(node, 'quantity')
-            return f'{gap_start}.{precision_low}{quantity}{unit}{gap_end}', ''
+            return f'{gap_start}{precision_low or '.'}{quantity}{unit}{cert_match}{gap_end}', ''
         else:
             return '[', ']'
 
     @staticmethod
     def certainty(node: Tag):
-        return '(?)', ''
+        parent = node.parent.name if node.parent else ''
+        if parent in ['num', 'gap']:
+            return '', ''
+        else:
+            return '(?)', ''
 
     def supplied(self, node: Tag):
         attrs = node.attrs
@@ -580,8 +601,8 @@ class EpiDocTransformer:
     def sic(node: Tag):
         return '', ''
 
-    @staticmethod
-    def num(node: Tag):
+    def num(self, node: Tag):
+        cert_match = self.get_certainty_match(node)
         if 'rend' in node.attrs:
             rend = " '"
         else:
@@ -590,11 +611,11 @@ class EpiDocTransformer:
             value = '=' + str(node.attrs['value'])
         else:
             value = '='
-        return '<#', f'{rend}{value}#>'
+        return '<#', f'{rend}{value}{cert_match}#>'
 
     def g(self, node: Tag):
         g_type = node.attrs['type']
-        parent = node.parent.name
+        parent = node.parent.name if node.parent else ''
         if parent == 'unclear':
             unclear = '?'
         else:

@@ -1,4 +1,4 @@
-from lark import Transformer, v_args
+from lark import Transformer, v_args, Token
 from tachys_editor.shared.transformer_helper import inner_xml, lem_rdg, validate_epidoc_tei
 from tachys_editor.shared.classes import ParserError
 from .tei_builder import TEIBuilder
@@ -6,6 +6,15 @@ from lxml import etree
 
 
 ns = {'tei': 'http://www.tei-c.org/ns/1.0'}
+
+supra_map = {
+    'SUPRA_ALPHA_SMALL': 'α',
+    'SUPRA_ALPHA_CAPITAL': 'Α',
+    'SUPRA_IOTA_SMALL': 'ι',
+    'SUPRA_IOTA_CAPITAL': 'Ι',
+    'SUPRA_YPSILON_SMALL': 'υ',
+    'SUPRA_YPSILON_CAPITAL': 'Υ',
+}
 
 
 class LeidenPlusTransformer(Transformer):
@@ -147,8 +156,12 @@ class LeidenPlusTransformer(Transformer):
         xml = ' cert="low"'
         return xml
 
-    def CERTAINTY_MATCH(self, _):
-        xml = '<certainty match=".." locus="value"/>'
+    def CERTAINTY_LOCUS_VALUE(self, _):
+        xml = '<certainty match="../@value" locus="value"/>'
+        return xml
+
+    def CERTAINTY_LOCUS_NAME(self, _):
+        xml = '<certainty match=".." locus="name"/>'
         return xml
 
     @v_args(inline=True)
@@ -220,29 +233,30 @@ class LeidenPlusTransformer(Transformer):
         return inner_xml('<hi rend="supraline-underline">', children[0], '</hi>')
 
     def supralinear_stroke(self, children):
-        char = children[0]
-        underdot = children[1]
-        if char.type == 'SUPRA_ALPHA_SMALL':
-            char = 'α'
-        elif char.type == 'SUPRA_ALPHA_CAPITAL':
-            char = 'Α'
-        elif char.type == 'SUPRA_IOTA_SMALL':
-            char = 'ι'
-        elif char.type == 'SUPRA_IOTA_CAPITAL':
-            char = 'Ι'
-        elif char.type == 'SUPRA_YPSILON_SMALL':
-            char = 'υ'
-        elif char.type == 'SUPRA_YPSILON_CAPITAL':
-            char = 'Υ'
-        if underdot:
-            char = f'<unclear>{char}</unclear>'
-        return f'<hi rend="supraline">{char}</hi>'
+        text: list[str] = []
+        for child in children:
+            if not child:
+                continue
+            if isinstance(child, Token):
+                child_type = child.type
+                if child_type in supra_map:
+                    text.append(supra_map[child.type])
+                else:
+                    if child_type == 'UNDERDOT':
+                        text[-1] = f'<unclear>{text[-1]}</unclear>'
+                    elif child_type == 'TEXT_CHAR':
+                        text.append(str(child))
+            elif isinstance(child, str):
+                text.append(child)
+        result = ''.join(text)
+        result = result.replace('</unclear><unclear>', '')
+        return f'<hi rend="supraline">{result}</hi>'
 
     @v_args(inline=True)
     def lines_lost(self, precision, quantity, unit, cert_match):
         if not cert_match:
             cert_match = ''
-        return inner_xml('<gap reason="lost"', [precision, quantity, unit], '/>') + cert_match
+        return inner_xml('<gap reason="lost"', [precision, quantity, unit], '>') + cert_match + '</gap>'
 
     def illegible(self, children):
         precision = children[0]
@@ -271,13 +285,16 @@ class LeidenPlusTransformer(Transformer):
     def ancient_number(self, children):
         rend_tick = children[1]
         value = children[2]
+        certainty_match = children[3]
+        if not certainty_match:
+            certainty_match = ''
         if value:
             value = f' value="{value}"'
         else:
             value = ''
         if not rend_tick:
             rend_tick = ''
-        return inner_xml(f'<num{value}{rend_tick}>', children[0], '</num>')
+        return inner_xml(f'<num{value}{rend_tick}>', children[0], f'{certainty_match}</num>')
 
     @v_args(inline=True)
     def ancient_number_no_text(self, value):
@@ -319,14 +336,21 @@ class LeidenPlusTransformer(Transformer):
     def gap_lost(self, children):
         precision = children[0]
         quantity_extent = children[1]
-        or_gap_lost = children[2]
-        gap_lost = children[3]
+        certainty_match = children[2]
+        if not certainty_match:
+            certainty_match = ''
+        or_gap_lost = children[3]
+        gap_lost = children[4]
         if not or_gap_lost:
             or_gap_lost = ''
             gap_lost = ''
         if precision == '.':
             precision = ''
-        return f'<gap reason="lost"{quantity_extent} unit="character"{precision}/>{or_gap_lost}{gap_lost}'
+        if not certainty_match:
+            return f'<gap reason="lost"{quantity_extent} unit="character"{precision}/>{or_gap_lost}{gap_lost}'
+        else:
+            return f'<gap reason="lost"{quantity_extent} unit="character"{precision}>{certainty_match}</gap>{or_gap_lost}{gap_lost}'
+
 
     @v_args(meta=True)
     def supplied_lost(self, meta, children):
@@ -389,7 +413,6 @@ class LeidenPlusTransformer(Transformer):
         items = children[0]
         column = meta.column - 1
         for child in items:
-            print('ex_child', child)
             if child.startswith('<expan>'):
                 self.__add_semantic_error(column, 'Expansions must not be nested inside each other')
         if not cert_low:
@@ -418,6 +441,13 @@ class LeidenPlusTransformer(Transformer):
 
     def reg(self, children):
         items = ''.join(children[0])
+        cert_low = children[1]
+        if not cert_low:
+            cert_low = ''
+        return f'<reg{cert_low}>{items}</reg>'
+
+    def reg_lang(self, children):
+        items = children[0]
         cert_low = children[1]
         if not cert_low:
             cert_low = ''

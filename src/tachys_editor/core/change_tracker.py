@@ -29,11 +29,9 @@ class ChangeTracker:
         diff_lines = diff.split('\n')
         content = diff_lines[5:]
         write_lines = []
-        print('content', content)
         if readable:
             for line in content:
                 title = ''
-                print(line)
                 if '<D=' in line:
                     try:
                         div = re.match(r'<D=\.([0-9a-zA-Z]+)\.([a-zA-Z]+)', line)
@@ -66,7 +64,6 @@ class ChangeTracker:
                     changes.append(f'delete {deletion}')
                 for addition in additions:
                     changes.append(f'add {addition}')
-                print(title, changes)
                 if changes:
                     if title:
                         line = title + ': ' + ' || '.join(changes)

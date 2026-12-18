@@ -2,16 +2,16 @@ import html
 import unicodedata
 import difflib
 from pathlib import Path
-
-import re
-from tachys_editor.core.transformers.xml_transformer import EpiDocTransformer
-from tachys_editor.shared.transformer_helper import EssentialAttributeMissingException
-from tachys_editor.core.transformers.preview_helper import (g_type_map, expan_map, ex_start_map, ex_match_map,
-                            draw_lost_lines_extent_unknown, draw_gaps, combine_div_name, draw_hyphens,
-                            create_html_output, map_resp_nodes, remove_diacritics_punctuation)
-from tachys_editor.shared.transformer_helper import validate_epidoc_tei
 from bs4 import BeautifulSoup
 from bs4.element import Tag, NavigableString
+import re
+from tachys_editor.core.transformers.epidoc_leiden_plus import EpiDocTransformer
+from tachys_editor.shared.transformer_helper import EssentialAttributeMissingException
+from tachys_editor.core.transformers.epidoc_html_helper import (g_type_map, expan_map, ex_start_map, ex_match_map,
+                                                                draw_lost_lines_extent_unknown, draw_gaps, combine_div_name, draw_hyphens,
+                                                                create_html_output, map_resp_nodes, remove_diacritics_punctuation)
+from tachys_editor.shared.transformer_helper import validate_epidoc_tei
+
 
 class EpiDoc2HTML(EpiDocTransformer):
 
@@ -133,8 +133,6 @@ class EpiDoc2HTML(EpiDocTransformer):
             name = 'deletion'
         if hasattr(self, name):
             function = getattr(self, name)
-            if name == 'unclear':
-                return function(node)
             start, end = function(node)
         if contents:
             result = f'{start}{self.convert(node)}{end}'
@@ -142,9 +140,25 @@ class EpiDoc2HTML(EpiDocTransformer):
         else:
             return f'{start}{end}'
 
+    @staticmethod
+    def append_char(text: str, char: str):
+        new_text = ''
+        for c in text:
+            c = unicodedata.normalize('NFD', c)
+            if char in c:
+                continue
+            else:
+                c = unicodedata.normalize('NFC', c)
+            if c != ' ':
+                new_text += c + char
+            else:
+                new_text += c
+        return new_text
+
     def convert(self, node: Tag, ignore_app: bool = True) -> str:
         name = node.name
-        parent_name = node.parent.name if isinstance(node.parent, Tag) else ''
+        parent = node.parent
+        parent_name = parent.name if isinstance(node.parent, Tag) else ''
         if ignore_app:
             if name in ['corr', 'reg', 'rdg'] or (name == 'del' and parent_name == 'subst'):
                 return ''
@@ -154,18 +168,15 @@ class EpiDoc2HTML(EpiDocTransformer):
                 result.append(self.transform_node(content))
             elif isinstance(content, NavigableString):
                 result.append(str(content))
+            parent = content.parent
+            parent_name = content.parent.name
         output = ''.join(result)
         if parent_name == 'hi':
-            rend = node.parent.attrs['rend']
+            rend = parent.attrs['rend']
             if rend == 'supraline' or rend == 'supraline-underline':
-                supraline_text = ''
-                for text in result:
-                    for c in text:
-                        if c != ' ':
-                            supraline_text += c + '\u0305'
-                        else:
-                            supraline_text += c
-                return supraline_text
+                output = self.append_char(output, '\ue6b7')
+        elif parent_name == 'unclear':
+            output = self.append_char(output, '\u0323')
         return output
 
     def generate_apparatus(self):
@@ -202,7 +213,7 @@ class EpiDoc2HTML(EpiDocTransformer):
                 last_origin = origin
                 last_text = text
             lines.append(' '.join(results))
-        return '<p style="font-size:9px;">' + ' ‖ '.join(lines) + '</p>\n'
+        return '<p class="apparatus" style="font-size:9px;">' + ' ‖ '.join(lines) + '</p>'
 
 
     def div(self, node: Tag):
@@ -213,29 +224,41 @@ class EpiDoc2HTML(EpiDocTransformer):
             return '', ''
         else:
             name = combine_div_name(node)
-            style_opening = '<br/><hr/><br/><h3>'
+            style_opening = '<br/><hr/><br/><h3 class="textpart">'
             style_closing = '</h3>'
         if div_type == 'textpart':
             apparatus = ''
             if self.apparatus_dict:
                 apparatus = self.generate_apparatus()
             self.apparatus_dict = {}
-            return f'{apparatus}{style_opening}{name}{style_closing}', ''
+            return f'{apparatus}\n<div class="textpart">{style_opening}{name}{style_closing}', '</div>'
         elif div_type == 'edition':
             return '', ''
         else:
             self.unsupported_attribute_value(node, 'type', div_type)
             return '', ''
 
+    def ab(self, node: Tag):
+        close_row = '</td></tr>'
+        if not node.children:
+            close_row = ''
+        return '<table>', f'{close_row}\n</table>'
+
     @staticmethod
-    def ab(node: Tag):
-        return '<table>', '</table>'
+    def close_previous_row(node: Tag):
+        previous_siblings = [str(s) for s in node.previous_siblings if str(s).replace('\n', '') != '']
+        if not previous_siblings:
+            return ''
+        else:
+            return '</td></tr>'
 
     def lb(self, node: Tag):
+        parent = node.parent.name
         attrs = node.attrs
         try:
             lb_n = str(attrs['n'])
-            self.line_name = lb_n
+            if not parent in ['reg', 'lem', 'corr']:
+                self.line_name = lb_n
         except KeyError:
             return self.essential_attribute_missing(node, 'n')
         try:
@@ -263,11 +286,9 @@ class EpiDoc2HTML(EpiDocTransformer):
             new_line = '\n'
         if parent in ['del', 'rdg', 'corr', 'reg']:
             return '|', ''
-        close_tr = '</tr>'
-        if parent == 'ab':
-            close_tr = ''
+        close_tr = self.close_previous_row(node)
         if not 'rend' in attrs:
-            return f'{close_tr}{new_line}<tr><td class="lb" style="padding-right: 30px;">{lb_n}</td><td>', ''
+            return f'{close_tr}{new_line}<tr><td class="lb">{lb_n}</td><td>', ''
         else:
             rend = attrs['rend']
             if rend == 'indent':
@@ -295,11 +316,7 @@ class EpiDoc2HTML(EpiDocTransformer):
 
     @staticmethod
     def unclear(node: Tag):
-        text = node.get_text().strip()
-        unclear_text = ''
-        for c in text:
-            unclear_text += c + '\u0323'
-        return unclear_text
+        return '', ''
 
     def space(self, node: Tag):
         attrs = node.attrs
@@ -393,17 +410,18 @@ class EpiDoc2HTML(EpiDocTransformer):
             rend = str(node.attrs['rend'])
         except KeyError:
             return self.essential_attribute_missing(node, 'rend')
-        new_line = '</tr><tr><td></td><td>'
+        close_row = self.close_previous_row(node)
+        new_line = f'{close_row}<tr><td class="lb" style="padding-right: 30px;"></td><td>'
         if rend == 'box':
             return '', ''
         elif rend == 'paragraphos':
-            return f'{new_line}⸏⸏⸏⸏', ''
-        elif rend == f'{new_line}horizontal-rule':
-            return f'{new_line}⸏⸏⸏⸏⸏⸏⸏⸏', ''
+            return f'{new_line}⸏', ''
+        elif rend == f'horizontal-rule':
+            return f'{new_line}\ue0c5\ue0c5', ''
         elif rend == 'wavy-line':
             return f'{new_line}~~~~~~~~', ''
         elif rend == 'diple-obelismene':
-            return f'{new_line}⸐⸏⸏⸏', ''
+            return f'{new_line}\ue737', ''
         elif rend == 'coronis':
             return f'{new_line}⸎', ''
         else:
@@ -599,9 +617,9 @@ class EpiDoc2HTML(EpiDocTransformer):
                     if int(quantity) > 1:
                         unit += 's'
                     if precision_low:
-                        return f'<i>({precision_low} {quantity} {unit} {status})</i>', ''
+                        return f'<i>({precision_low} {quantity} {unit} {status}', ')</i>'
                     else:
-                        return f'<i>({quantity} {unit} {status})</i>', ''
+                        return f'<i>({quantity} {unit} {status}', ')</i>'
         else:
             return '[', ']'
 
@@ -680,7 +698,6 @@ class EpiDoc2HTML(EpiDocTransformer):
                     context = self.get_word_context(node)
                     prefix = context["prefix"]
                     suffix = context["suffix"]
-                    print(prefix, suffix)
                     if not self.is_searching_word_context:
                         self.add_to_apparatus(f'{prefix}{ex_match_map[text]}{suffix} Pap.', str(node))
         node.clear()
